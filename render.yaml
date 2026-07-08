@@ -1,14 +1,14 @@
-# Render Blueprint — deploys the Campaign Pulse live AI analyst backend.
-# One-time: on render.com, New → Blueprint → connect the Menzi911/campaign-pulse
+# Render Blueprint — deploys the Campaign Pulse live-agent backend (Lwazi + Ayanda).
+# One-time: on render.com, New → Blueprint → connect the Menzi911/campaign-pulse-live
 # repo → apply. Then set ANTHROPIC_API_KEY (marked sync:false = secret) in the
-# service's Environment tab. Copy the service URL into campaign-pulse/js/config.js
+# service's Environment tab. Copy the service URL into js/config.js
 # (LIVE_BACKEND_URL) and push — the GitHub Pages frontend will call it.
 services:
   - type: web
     name: campaign-pulse-live
     runtime: node
     plan: free
-    rootDir: campaign-pulse/live-server
+    rootDir: live-server
     buildCommand: npm install
     startCommand: node server.js
     healthCheckPath: /health

@@ -106,8 +106,8 @@ The key is read from `live-server/.env` or, as a fallback, the sibling
 The frontend is on GitHub Pages; the backend needs a host that holds the secret
 key. A Render Blueprint is included (`render.yaml`):
 
-1. On render.com: New -> Blueprint -> connect the `Menzi911/campaign-pulse` repo
-   -> Apply (uses `campaign-pulse/live-server`).
+1. On render.com: New -> Blueprint -> connect the `Menzi911/campaign-pulse-live`
+   repo -> Apply (uses `live-server/`).
 2. In the service's Environment tab, set `ANTHROPIC_API_KEY` (secret).
 3. Copy the service URL (e.g. `https://campaign-pulse-live.onrender.com`) into
    `js/config.js` -> `LIVE_BACKEND_URL`, commit and push. GitHub Pages redeploys
