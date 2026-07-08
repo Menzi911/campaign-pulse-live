@@ -1,0 +1,16 @@
+{
+  "name": "campaign-pulse-live",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Live AI analyst backend for Campaign Pulse — streams real Claude insights over the intraday event stream",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.110.0"
+  }
+}

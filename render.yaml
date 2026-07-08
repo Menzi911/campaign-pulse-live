@@ -1,0 +1,19 @@
+# Render Blueprint — deploys the Campaign Pulse live AI analyst backend.
+# One-time: on render.com, New → Blueprint → connect the Menzi911/campaign-pulse
+# repo → apply. Then set ANTHROPIC_API_KEY (marked sync:false = secret) in the
+# service's Environment tab. Copy the service URL into campaign-pulse/js/config.js
+# (LIVE_BACKEND_URL) and push — the GitHub Pages frontend will call it.
+services:
+  - type: web
+    name: campaign-pulse-live
+    runtime: node
+    plan: free
+    rootDir: campaign-pulse/live-server
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false   # set this as a secret in the Render dashboard
+      - key: CP_MODEL
+        value: claude-opus-4-8

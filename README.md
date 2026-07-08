@@ -55,6 +55,61 @@ in the time filter to scope every dashboard to today.
   every 90s. Simulator/Insights/GEAR don't auto-refresh (decision surfaces).
 - At day end the stream stops with a "replay day" control (reload).
 
+## Live AI analyst (real Claude agent)
+
+By default the AI Insight Engine is rule-based (runs entirely in the browser).
+You can optionally wire it to a **real Claude analyst agent** that reads the live
+intraday stream and streams genuine insights in as they happen.
+
+**Architecture** — the agent can't run in the browser (the API key would be
+exposed), so there's a small backend in `live-server/`. `js/ailive.js` snapshots
+today's evolving state (per-campaign funnel, CC-share, open-rate movement, recent
+events) every `AI_TICK_SECONDS` and POSTs it to `live-server /analyze`, which is
+one Claude call (`claude-opus-4-8`, adaptive thinking, strict JSON schema)
+returning 0–3 actionable insights — attribution inflation, live fatigue,
+deliverability, drop-off, budget bleed, scale wins. They appear in AI Insights
+(tagged `LIVE AI`), Home alerts, the nav badge and a toast; a sidebar pill shows
+the analyst's connection state.
+
+**Fallback:** if no backend is configured or it's unreachable, the rule-based
+engine runs unchanged — so the public GitHub Pages demo works standalone.
+
+### Run the backend locally
+
+```powershell
+cd live-server
+npm install                      # or reuse ../../marketing-intel-demo/node_modules
+node server.js                   # -> http://localhost:3021  (reads ANTHROPIC_API_KEY)
+```
+
+Then, in the app's browser console (one-time, no file edit):
+
+```js
+localStorage.setItem('cp_live_url', 'http://localhost:3021'); location.reload();
+```
+
+The key is read from `live-server/.env` or, as a fallback, the sibling
+`marketing-intel-demo/.env`. It never reaches the browser.
+
+### Deploy it (so another PC can use the live AI)
+
+The frontend is on GitHub Pages; the backend needs a host that holds the secret
+key. A Render Blueprint is included (`render.yaml`):
+
+1. On render.com: New -> Blueprint -> connect the `Menzi911/campaign-pulse` repo
+   -> Apply (uses `campaign-pulse/live-server`).
+2. In the service's Environment tab, set `ANTHROPIC_API_KEY` (secret).
+3. Copy the service URL (e.g. `https://campaign-pulse-live.onrender.com`) into
+   `js/config.js` -> `LIVE_BACKEND_URL`, commit and push. GitHub Pages redeploys
+   and the live AI works from any PC.
+
+Model/cost: each tick is one `claude-opus-4-8` call (~40s, adaptive thinking),
+throttled to every 45s and only while the tab is visible. Switch to
+`claude-haiku-4-5` or `claude-sonnet-5` in `live-server/agent.js` (or the
+`CP_MODEL` env var) for cheaper/faster ticks. Render's free tier sleeps when
+idle; the first request after a nap wakes it (the frontend shows "connecting"
+until it responds).
+
 ## Simulated data
 
 `js/gen.js` generates ~25k individual lead records over 90 days with a seeded

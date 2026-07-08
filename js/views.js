@@ -149,7 +149,7 @@ const Views = (() => {
   function home(root) {
     const filters = S().filters;
     const sum = Engine.summary(filters);
-    const insights = App.insights;
+    const insights = App.insightsAll();
     const deltas = windowDeltas(filters) || {};
     const openAlerts = insights.filter((i) => i.severity !== "good" && !App.decisionFor(i.id));
 
@@ -967,17 +967,33 @@ const Views = (() => {
   };
 
   function insights(root, params = {}) {
-    root.appendChild(viewTitle("AI Insight Engine", "Anomalies detected in the last 90 days — accept, reject or note each one"));
-    const list = App.insights;
+    const ai = App.getAiStatus();
+    const liveOn = ai.state && ai.state !== "off";
+    root.appendChild(viewTitle("AI Insight Engine",
+      liveOn ? "A live Claude analyst reads the intraday stream and streams insights in as they happen" : "Anomalies detected in the last 90 days — accept, reject or note each one"));
+
+    if (liveOn) {
+      const map = { connecting: ["#eda100", "Connecting to the live analyst…"], thinking: ["#2a78d6", "Analyst is reading the live stream…"], live: ["#1baf7a", "Live analyst connected" + (ai.model ? " · " + ai.model.replace("claude-", "") : "") + (ai.at ? " · last read " + new Date(ai.at).toTimeString().slice(0, 5) : "")], error: ["#d03b3b", "Live analyst offline — showing rule-based insights"] };
+      const m = map[ai.state] || map.connecting;
+      root.appendChild(h("div", { class: "ai-banner" },
+        h("span", { class: "ai-dot" + (["connecting", "thinking"].includes(ai.state) ? " pulsing" : ""), style: "background:" + m[0] }),
+        h("span", { text: m[1] })));
+    }
+
+    const list = App.insightsAll();
     if (!list.length) { root.appendChild(h("p", { class: "empty", text: "No anomalies detected." })); return; }
 
     for (const ins of list) {
       const decision = App.decisionFor(ins.id);
       const card = h("div", { class: "card insight " + ins.severity, style: "margin-bottom:12px" });
+      if (ins.source === "ai") card.classList.add("insight-ai");
       const head = h("div", { class: "card-head" },
         h("div", {},
+          ins.source === "ai" ? h("span", { class: "badge ai-badge", text: "✦ LIVE AI" }) : null,
+          ins.source === "ai" ? " " : null,
           h("span", { class: "badge " + ins.severity, text: (ins.kind || "insight").toUpperCase() }),
           " ",
+          ins.source === "ai" && ins.ts ? h("span", { class: "ai-when", text: "streamed " + new Date(ins.ts).toTimeString().slice(0, 5) }) : null,
           decision ? h("span", { class: "badge neutral", text: "Decision: " + decision.action + " · " + new Date(decision.ts).toLocaleDateString() }) : null),
         h("span", { class: "conf-meter" }, "Confidence ",
           h("span", { class: "conf-track" }, h("span", { class: "conf-fill", style: "width:" + ins.confidence * 100 + "%" })),
@@ -985,7 +1001,7 @@ const Views = (() => {
       card.appendChild(head);
       card.appendChild(h("h4", { text: ins.title }));
       card.appendChild(h("p", { class: "ins-body", text: ins.body }));
-      card.appendChild(h("div", { class: "ins-impact" }, h("strong", { text: "Simulated impact: " }), ins.impact));
+      card.appendChild(h("div", { class: "ins-impact" }, h("strong", { text: ins.source === "ai" ? "Recommended action: " : "Simulated impact: " }), ins.impact));
 
       const detail = h("div", { style: "display:none" });
       card.appendChild(detail);

@@ -211,6 +211,19 @@ const LIVE_NOW_HOURS = (() => {
   return Math.min(LIVE_END_HOUR, Math.max(LIVE_DEMO_FLOOR_HOUR, h));
 })();
 
+// =====================================================================
+// Live AI analyst backend (optional). When set, js/ailive.js feeds the
+// live intraday stream to a real Claude agent and streams genuine insights
+// into the AI Insights panel. Leave empty for pure-simulation mode (the
+// public GitHub Pages demo runs standalone this way).
+//   • Deploy campaign-pulse/live-server (see render.yaml) and paste its URL
+//     here, e.g. "https://campaign-pulse-live.onrender.com".
+//   • For local testing without editing this file:
+//     localStorage.setItem('cp_live_url','http://localhost:3021')
+// =====================================================================
+const LIVE_BACKEND_URL = "";
+const AI_TICK_SECONDS = 45; // how often the analyst re-reads the live stream
+
 const FMT = {
   currency(v) {
     const abs = Math.abs(v);
