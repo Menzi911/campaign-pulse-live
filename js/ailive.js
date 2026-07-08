@@ -92,7 +92,7 @@ const AILive = (() => {
     if (!url) return; // no backend configured — stay silent
     const snapshot = buildSnapshot();
     if (!snapshot) return;
-    App.setAiStatus({ state: "thinking" });
+    App.setAiStatus("analyst", { state: "thinking" });
     try {
       const res = await fetch(url + "/analyze", {
         method: "POST",
@@ -101,25 +101,23 @@ const AILive = (() => {
       });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
-      App.setAiStatus({ state: "live", at: Date.now(), model: data.model });
-      if (data.insights && data.insights.length) App.addLiveInsights(data.insights, data.model);
+      const name = (data.agent && data.agent.name) || "Ayanda";
+      App.setAiStatus("analyst", { state: "live", at: Date.now(), name });
+      if (data.insights && data.insights.length) App.addLiveInsights(data.insights, name);
     } catch (err) {
-      App.setAiStatus({ state: "error", error: String(err.message || err) });
+      App.setAiStatus("analyst", { state: "error", error: String(err.message || err) });
     }
   }
 
   function start() {
     if (running || !backend()) return;
     running = true;
-    App.setAiStatus({ state: "connecting" });
+    App.setAiStatus("analyst", { state: "connecting", name: "Ayanda" });
     setTimeout(tick, 2500);                        // first read shortly after load
-    timer = setInterval(() => {
-      // only when the tab is visible and the live stream isn't paused
-      if (document.visibilityState === "visible") tick();
-    }, Math.max(20, AI_TICK_SECONDS) * 1000);
+    timer = setInterval(tick, Math.max(20, AI_TICK_SECONDS) * 1000);
   }
 
-  return { start, buildSnapshot };
+  return { start, buildSnapshot, tick };
 })();
 
 document.addEventListener("DOMContentLoaded", () => AILive.start());

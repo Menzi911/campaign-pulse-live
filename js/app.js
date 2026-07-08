@@ -38,19 +38,19 @@ const App = (() => {
     renderNav();
   }
 
-  // ---- live AI analyst (js/ailive.js feeds these in) --------------------
-  let liveInsights = [];              // real Claude-generated, most recent first
-  let aiStatus = { state: "off" };    // off | connecting | thinking | live | error
+  // ---- live agents: Lwazi authors the feed, Ayanda analyses it ----------
+  let liveInsights = [];  // Ayanda's insights, most recent first
+  let aiStatus = { stream: { state: "off", name: "Lwazi" }, analyst: { state: "off", name: "Ayanda" } };
   function insightsAll() { return [...liveInsights, ...insights]; }
   function aiRecentTitles() { return [...liveInsights.map((i) => i.title), ...insights.slice(0, 6).map((i) => i.title)]; }
-  function addLiveInsights(list, model) {
+  function addLiveInsights(list, agentName) {
     let added = 0;
     for (const ins of list) {
       if (liveInsights.some((x) => x.title === ins.title)) continue; // de-dupe repeats
       const def = ins.campaign && CAMPAIGN_DEFS.find((d) => d.name === ins.campaign);
       liveInsights.unshift({
         id: "ai" + Date.now() + "-" + added,
-        source: "ai", model, ts: Date.now(),
+        source: "ai", agent: agentName || "Ayanda", ts: Date.now(),
         kind: ins.kind || "other", severity: ins.severity || "warning",
         confidence: typeof ins.confidence === "number" ? ins.confidence : 0.8,
         entity: ins.campaign || "Portfolio",
@@ -67,15 +67,40 @@ const App = (() => {
       App.insights = insights; // keep exposed ref current
       renderNav();
       if (["home", "insights"].includes(state.view)) render();
-      toast(`✦ ${added} new live AI insight${added > 1 ? "s" : ""}`);
+      toast(`✦ ${added} new insight${added > 1 ? "s" : ""} from ${agentName || "Ayanda"}`);
     }
   }
-  function setAiStatus(s) {
-    aiStatus = { ...aiStatus, ...s };
-    const el = document.getElementById("ai-pill");
-    if (el) paintAiPill(el);
+  const AI_DOT = { connecting: "#eda100", thinking: "#2a78d6", live: "#1baf7a", error: "#d03b3b", off: "#898781" };
+  function setAiStatus(role, s) {
+    if (aiStatus[role]) aiStatus[role] = { ...aiStatus[role], ...s };
+    const pill = document.getElementById("ai-pill"); if (pill) paintAiPill(pill);
+    const banner = document.getElementById("ai-banner"); if (banner) paintAiBanner(banner);
   }
   function getAiStatus() { return aiStatus; }
+  function aiAnyOn() { return aiStatus.stream.state !== "off" || aiStatus.analyst.state !== "off"; }
+  function aiAgentRow(a, phrase) {
+    if (a.state === "off") return null;
+    const label = a.state === "live"
+      ? a.name + " · live" + (a.at ? " · " + new Date(a.at).toTimeString().slice(0, 5) : "")
+      : a.state === "error" ? a.name + " offline"
+      : a.state === "connecting" ? a.name + " connecting…"
+      : phrase;
+    return h("span", { class: "ai-agent" },
+      h("span", { class: "ai-dot" + (["connecting", "thinking"].includes(a.state) ? " pulsing" : ""), style: "background:" + (AI_DOT[a.state] || AI_DOT.off) }),
+      h("span", { text: label }));
+  }
+  function paintAiPill(el) {
+    el.style.display = aiAnyOn() ? "flex" : "none";
+    el.replaceChildren(
+      h("span", { class: "ai-pill-title", text: "Live agents" }),
+      aiAgentRow(aiStatus.stream, aiStatus.stream.name + " …"),
+      aiAgentRow(aiStatus.analyst, aiStatus.analyst.name + " …"));
+  }
+  function paintAiBanner(el) {
+    el.replaceChildren(
+      aiAgentRow(aiStatus.stream, aiStatus.stream.name + " is authoring the live feed…"),
+      aiAgentRow(aiStatus.analyst, aiStatus.analyst.name + " is reading the stream…"));
+  }
 
   // interaction tracking — the live auto-refresh pauses while you work
   let lastInteraction = 0;
@@ -179,23 +204,6 @@ const App = (() => {
     paintAiPill(pill);
   }
 
-  function paintAiPill(el) {
-    const s = aiStatus;
-    const map = {
-      off: { dot: "#898781", text: "AI analyst off" },
-      connecting: { dot: "#eda100", text: "AI analyst connecting…" },
-      thinking: { dot: "#2a78d6", text: "AI reading the stream…" },
-      live: { dot: "#1baf7a", text: "Live AI · " + (s.model ? s.model.replace("claude-", "") : "on") },
-      error: { dot: "#d03b3b", text: "AI analyst offline" },
-    };
-    const m = map[s.state] || map.off;
-    el.style.display = s.state === "off" ? "none" : "flex";
-    el.replaceChildren(
-      h("span", { class: "ai-dot" + (s.state === "thinking" || s.state === "connecting" ? " pulsing" : ""), style: "background:" + m.dot }),
-      h("span", { text: m.text }),
-      s.state === "live" && s.at ? h("span", { class: "ai-when", text: new Date(s.at).toTimeString().slice(0, 5) }) : null,
-    );
-  }
   function renderSavedViews() {
     const host = document.getElementById("saved-views");
     if (!host) return;
@@ -226,7 +234,7 @@ const App = (() => {
   return {
     state, insights, go, render, toast, idleMs, refreshInsights,
     savePrefs, logDecision, decisions, decisionFor, clearDecisions,
-    insightsAll, addLiveInsights, aiRecentTitles, setAiStatus, getAiStatus,
+    insightsAll, addLiveInsights, aiRecentTitles, setAiStatus, getAiStatus, paintAiBanner,
   };
 })();
 

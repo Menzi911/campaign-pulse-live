@@ -16,4 +16,4 @@ services:
       - key: ANTHROPIC_API_KEY
         sync: false   # set this as a secret in the Render dashboard
       - key: CP_MODEL
-        value: claude-opus-4-8
+        value: claude-sonnet-5

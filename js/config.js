@@ -222,7 +222,8 @@ const LIVE_NOW_HOURS = (() => {
 //     localStorage.setItem('cp_live_url','http://localhost:3021')
 // =====================================================================
 const LIVE_BACKEND_URL = "";
-const AI_TICK_SECONDS = 45; // how often the analyst re-reads the live stream
+const AI_TICK_SECONDS = 45;  // how often the analyst agent (Ayanda) re-reads the stream
+const GEN_TICK_SECONDS = 30; // how often the generator agent (Lwazi) authors a new batch
 
 const FMT = {
   currency(v) {

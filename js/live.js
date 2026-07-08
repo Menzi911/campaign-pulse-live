@@ -36,6 +36,7 @@ const Live = (() => {
   simTime.setHours(Math.floor(LIVE_NOW_HOURS), Math.round((LIVE_NOW_HOURS % 1) * 60), 0, 0);
   let running = true;
   let speedKey = "3×";
+  let suppressSpawns = false; // true when the generator agent (Lwazi) drives the feed
   let dayComplete = false;
   let seq = 1;
   let tickCount = 0;
@@ -210,17 +211,19 @@ const Live = (() => {
     }
 
     const hf = hourFactor(simTime.getHours());
-    // new arrivals per campaign
     if (hf > 0) {
       for (const def of CAMPAIGN_DEFS) {
-        const expected = (def.leadsPerDay / 720) * dtMin * hf;
-        let n = Math.floor(expected);
-        if (rand() < expected - n) n++;
-        for (let i = 0; i < n; i++) {
-          const at = new Date(before + rand() * dtMin * 60000);
-          spawnLead(def, at);
+        // new arrivals — skipped when the generator agent (Lwazi) owns the feed
+        if (!suppressSpawns) {
+          const expected = (def.leadsPerDay / 720) * dtMin * hf;
+          let n = Math.floor(expected);
+          if (rand() < expected - n) n++;
+          for (let i = 0; i < n; i++) {
+            const at = new Date(before + rand() * dtMin * 60000);
+            spawnLead(def, at);
+          }
         }
-        // spend accrual across the business day
+        // spend accrual continues regardless of who authors the leads
         const row = spendToday[def.id];
         if (row && simTime.getHours() < LIVE_END_HOUR) row.spend = +(row.spend + (def.dailyBudget / 720) * dtMin).toFixed(2);
       }
@@ -277,7 +280,14 @@ const Live = (() => {
     setInterval(tick, 1000);
   }
 
-  return { start, todayStats };
+  // exposed for the generator agent (js/aigen.js) to inject its authored feed
+  return {
+    start, todayStats,
+    emit, updateCounters,
+    simNow: () => new Date(simTime),
+    setSuppressSpawns: (v) => { suppressSpawns = !!v; },
+    isRunning: () => running,
+  };
 })();
 
 document.addEventListener("DOMContentLoaded", () => Live.start());

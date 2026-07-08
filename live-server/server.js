@@ -30,7 +30,7 @@ function loadEnv() {
 }
 loadEnv();
 
-const { makeClient, analyze, MODEL } = require("./agent");
+const { makeClient, analyze, generate, AGENTS, MODEL } = require("./agent");
 const client = makeClient();
 const PORT = process.env.PORT || 3021;
 
@@ -68,9 +68,29 @@ const server = http.createServer(async (req, res) => {
       service: "campaign-pulse-live",
       status: "ok",
       ai: client ? "ready" : "no-key",
-      model: MODEL,
+      agents: AGENTS,
       time: new Date().toISOString(),
     });
+  }
+
+  if (req.method === "POST" && url === "/generate") {
+    if (!client) return sendJson(res, 503, { error: "No ANTHROPIC_API_KEY configured.", leads: [] });
+    if (inFlight >= 4) return sendJson(res, 429, { error: "Stream busy.", leads: [] });
+    inFlight++;
+    try {
+      const body = await readJson(req);
+      if (!body.context) return sendJson(res, 400, { error: "Missing 'context'.", plan: [] });
+      const started = Date.now();
+      const { plan, highlights, usage, agent } = await generate(client, body.context);
+      const planned = plan.reduce((s, p) => s + (Math.max(0, p.newLeads | 0)), 0);
+      console.log(`[generate] plan=${plan.length} campaigns / ~${planned} leads, ${highlights.length} highlight(s) in ${((Date.now() - started) / 1000).toFixed(1)}s (${usage?.output_tokens ?? "?"} out tok)`);
+      return sendJson(res, 200, { plan, highlights, agent, generatedAt: new Date().toISOString() });
+    } catch (err) {
+      console.error("[generate] error:", err.message || err);
+      return sendJson(res, 500, { error: err.message || "generation failed", leads: [] });
+    } finally {
+      inFlight--;
+    }
   }
 
   if (req.method === "POST" && url === "/analyze") {
@@ -83,12 +103,12 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       if (!body.snapshot) return sendJson(res, 400, { error: "Missing 'snapshot'.", insights: [] });
       const started = Date.now();
-      const { insights, usage, model } = await analyze(client, body.snapshot, body.recentTitles || []);
+      const { insights, usage, agent } = await analyze(client, body.snapshot, body.recentTitles || []);
       console.log(
         `[analyze] ${insights.length} insight(s) in ${((Date.now() - started) / 1000).toFixed(1)}s ` +
-        `(${usage?.output_tokens ?? "?"} out tok, ${model})`
+        `(${usage?.output_tokens ?? "?"} out tok)`
       );
-      return sendJson(res, 200, { insights, model, generatedAt: new Date().toISOString() });
+      return sendJson(res, 200, { insights, agent, generatedAt: new Date().toISOString() });
     } catch (err) {
       console.error("[analyze] error:", err.message || err);
       return sendJson(res, 500, { error: err.message || "analysis failed", insights: [] });

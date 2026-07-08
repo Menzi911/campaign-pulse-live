@@ -968,16 +968,15 @@ const Views = (() => {
 
   function insights(root, params = {}) {
     const ai = App.getAiStatus();
-    const liveOn = ai.state && ai.state !== "off";
+    const liveOn = ai.stream.state !== "off" || ai.analyst.state !== "off";
     root.appendChild(viewTitle("AI Insight Engine",
-      liveOn ? "A live Claude analyst reads the intraday stream and streams insights in as they happen" : "Anomalies detected in the last 90 days — accept, reject or note each one"));
+      liveOn ? `${ai.stream.name} authors the live feed and ${ai.analyst.name} reads it, streaming insights in as they happen`
+             : "Anomalies detected in the last 90 days — accept, reject or note each one"));
 
     if (liveOn) {
-      const map = { connecting: ["#eda100", "Connecting to the live analyst…"], thinking: ["#2a78d6", "Analyst is reading the live stream…"], live: ["#1baf7a", "Live analyst connected" + (ai.model ? " · " + ai.model.replace("claude-", "") : "") + (ai.at ? " · last read " + new Date(ai.at).toTimeString().slice(0, 5) : "")], error: ["#d03b3b", "Live analyst offline — showing rule-based insights"] };
-      const m = map[ai.state] || map.connecting;
-      root.appendChild(h("div", { class: "ai-banner" },
-        h("span", { class: "ai-dot" + (["connecting", "thinking"].includes(ai.state) ? " pulsing" : ""), style: "background:" + m[0] }),
-        h("span", { text: m[1] })));
+      const banner = h("div", { id: "ai-banner", class: "ai-banner" });
+      root.appendChild(banner);
+      App.paintAiBanner(banner);
     }
 
     const list = App.insightsAll();
@@ -993,7 +992,7 @@ const Views = (() => {
           ins.source === "ai" ? " " : null,
           h("span", { class: "badge " + ins.severity, text: (ins.kind || "insight").toUpperCase() }),
           " ",
-          ins.source === "ai" && ins.ts ? h("span", { class: "ai-when", text: "streamed " + new Date(ins.ts).toTimeString().slice(0, 5) }) : null,
+          ins.source === "ai" && ins.ts ? h("span", { class: "ai-when", text: "streamed " + new Date(ins.ts).toTimeString().slice(0, 5) + " · " + (ins.agent || "Ayanda") }) : null,
           decision ? h("span", { class: "badge neutral", text: "Decision: " + decision.action + " · " + new Date(decision.ts).toLocaleDateString() }) : null),
         h("span", { class: "conf-meter" }, "Confidence ",
           h("span", { class: "conf-track" }, h("span", { class: "conf-fill", style: "width:" + ins.confidence * 100 + "%" })),

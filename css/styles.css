@@ -130,21 +130,24 @@ button { font-family: inherit; }
 .live-speed option { color: var(--ink); }
 @media (max-width: 900px) { .live-counters { display: none; } }
 
-/* live AI analyst — sidebar pill, banner, insight badge */
+/* live agents — sidebar pill, banner, insight badge */
 .ai-pill {
-  display: none; align-items: center; gap: 7px;
-  margin: 10px 10px 4px; padding: 7px 11px;
+  display: none; flex-direction: column; align-items: flex-start; gap: 5px;
+  margin: 10px 10px 4px; padding: 8px 11px;
   background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 10px; font-size: 11px; color: #cfe0ee;
 }
+.ai-pill-title { font-size: 9.5px; letter-spacing: 1px; text-transform: uppercase; color: #7d9cb8; }
+.ai-agent { display: inline-flex; align-items: center; gap: 6px; }
 .ai-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .ai-dot.pulsing { animation: live-pulse 1.4s ease infinite; }
-.ai-pill .ai-when { margin-left: auto; color: #7d9cb8; font-variant-numeric: tabular-nums; }
+.ai-when { color: #7d9cb8; font-variant-numeric: tabular-nums; }
 .ai-banner {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
   background: #eef5fb; border: 1px solid var(--hairline); border-left: 3px solid var(--teal);
   border-radius: 10px; padding: 9px 12px; margin: 0 0 14px; font-size: 12.5px; color: var(--ink-2);
 }
+.ai-banner .ai-agent { gap: 7px; }
 .insight.insight-ai { border-left-color: var(--teal); background: linear-gradient(180deg, #f4fbf8 0%, #fff 40%); }
 .badge.ai-badge { background: #d8f3e8; color: #0e6b4c; }
 .insight .ai-when { font-size: 11px; color: var(--muted); }

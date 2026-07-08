@@ -55,24 +55,34 @@ in the time filter to scope every dashboard to today.
   every 90s. Simulator/Insights/GEAR don't auto-refresh (decision surfaces).
 - At day end the stream stops with a "replay day" control (reload).
 
-## Live AI analyst (real Claude agent)
+## Live agents (real Claude)
 
-By default the AI Insight Engine is rule-based (runs entirely in the browser).
-You can optionally wire it to a **real Claude analyst agent** that reads the live
-intraday stream and streams genuine insights in as they happen.
+By default the live mode runs entirely in the browser (seeded simulator + a
+rule-based insight engine). You can optionally wire it to **two named Claude
+agents** on `claude-sonnet-5`:
 
-**Architecture** — the agent can't run in the browser (the API key would be
-exposed), so there's a small backend in `live-server/`. `js/ailive.js` snapshots
-today's evolving state (per-campaign funnel, CC-share, open-rate movement, recent
-events) every `AI_TICK_SECONDS` and POSTs it to `live-server /analyze`, which is
-one Claude call (`claude-opus-4-8`, adaptive thinking, strict JSON schema)
-returning 0–3 actionable insights — attribution inflation, live fatigue,
-deliverability, drop-off, budget bleed, scale wins. They appear in AI Insights
-(tagged `LIVE AI`), Home alerts, the nav badge and a toast; a sidebar pill shows
-the analyst's connection state.
+- **Lwazi — Live Stream.** Authors the live event feed. Every `GEN_TICK_SECONDS`
+  it's asked for a batch of realistic new leads (respecting each campaign's
+  channels, segments, call-centre share and known situation); the client plays
+  them out on the live clock as real lead records + ticker chips. When Lwazi is
+  active the client-side PRNG feed steps aside (and resumes if Lwazi is offline).
+- **Ayanda — Live Analyst.** Every `AI_TICK_SECONDS` she reads a snapshot of the
+  evolving stream (Lwazi's leads included) and streams 0–3 actionable insights —
+  attribution inflation, live fatigue, deliverability, drop-off, budget bleed,
+  scale wins — into AI Insights (tagged `✦ LIVE AI · Ayanda`), Home alerts, the
+  nav badge and a toast.
 
-**Fallback:** if no backend is configured or it's unreachable, the rule-based
-engine runs unchanged — so the public GitHub Pages demo works standalone.
+So it's a closed loop: **Lwazi generates the stream, Ayanda reads it.** A sidebar
+pill and the AI Insights banner show both agents by name (never the model).
+
+**Architecture** — agents can't run in the browser (the API key would be
+exposed), so there's a small backend in `live-server/` with two endpoints:
+`POST /generate` (Lwazi) and `POST /analyze` (Ayanda), each a Sonnet call with a
+strict JSON schema and adaptive thinking. Agent names/roles live in
+`live-server/agent.js`.
+
+**Fallback:** if no backend is configured or it's unreachable, the browser
+simulator + rule-based engine run unchanged — so the static demo works standalone.
 
 ### Run the backend locally
 
@@ -103,11 +113,11 @@ key. A Render Blueprint is included (`render.yaml`):
    `js/config.js` -> `LIVE_BACKEND_URL`, commit and push. GitHub Pages redeploys
    and the live AI works from any PC.
 
-Model/cost: each tick is one `claude-opus-4-8` call (~40s, adaptive thinking),
-throttled to every 45s and only while the tab is visible. Switch to
-`claude-haiku-4-5` or `claude-sonnet-5` in `live-server/agent.js` (or the
-`CP_MODEL` env var) for cheaper/faster ticks. Render's free tier sleeps when
-idle; the first request after a nap wakes it (the frontend shows "connecting"
+Model/cost: both agents run on `claude-sonnet-5` (adaptive thinking). Lwazi
+authors a batch every `GEN_TICK_SECONDS` (~30s), Ayanda analyses every
+`AI_TICK_SECONDS` (~45s), both only while the tab is visible. Override with the
+`CP_MODEL` env var, or edit `live-server/agent.js`. Render's free tier sleeps
+when idle; the first request after a nap wakes it (the pill shows "connecting"
 until it responds).
 
 ## Simulated data

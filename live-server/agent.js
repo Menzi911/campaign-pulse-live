@@ -9,9 +9,14 @@
 
 const Anthropic = require("@anthropic-ai/sdk");
 
-// Per the claude-api skill's default; matches the sibling demo. Swap to
-// claude-haiku-4-5 or claude-sonnet-5 here if you want cheaper/faster ticks.
-const MODEL = process.env.CP_MODEL || "claude-opus-4-8";
+const MODEL = process.env.CP_MODEL || "claude-sonnet-5";
+
+// The two named agents behind Campaign Pulse's live mode. The UI shows these
+// names — never the underlying model.
+const AGENTS = {
+  stream: { name: "Lwazi", role: "Live Stream" },     // authors the live event feed
+  analyst: { name: "Ayanda", role: "Live Analyst" },  // reads the feed, surfaces insights
+};
 
 const CURRENCY_RULE =
   "All monetary amounts are South African Rand (ZAR). Always write amounts with the R " +
@@ -47,7 +52,7 @@ const insightSchema = {
 
 function systemPrompt() {
   return (
-    "You are the real-time AI analyst inside Campaign Pulse, a marketing investment " +
+    "You are " + AGENTS.analyst.name + ", the real-time AI analyst inside Campaign Pulse, a marketing investment " +
     "intelligence app for Sanlam's Marketing & CX teams. You watch the LIVE intraday " +
     "stream of campaign events (leads arriving, opens, clicks, applications submitted, " +
     "policies issued) as the business day unfolds, and surface only genuinely notable, " +
@@ -90,7 +95,7 @@ async function analyze(client, snapshot, recentTitles = []) {
 
   const stream = client.messages.stream({
     model: MODEL,
-    max_tokens: 2500,
+    max_tokens: 5000, // leave headroom for adaptive thinking + the JSON
     thinking: { type: "adaptive" },
     system: systemPrompt(),
     messages: [{ role: "user", content: prompt }],
@@ -100,7 +105,99 @@ async function analyze(client, snapshot, recentTitles = []) {
   const text = msg.content.find((b) => b.type === "text")?.text;
   if (!text) throw new Error(`empty response (stop_reason=${msg.stop_reason})`);
   const parsed = JSON.parse(text);
-  return { insights: parsed.insights || [], usage: msg.usage, model: MODEL };
+  return { insights: parsed.insights || [], usage: msg.usage, agent: AGENTS.analyst };
 }
 
-module.exports = { makeClient, analyze, MODEL };
+// =====================================================================
+// Generator agent (Lwazi) — authors the live event feed.
+// Given the current time and the campaign roster, returns a batch of new
+// leads (each with a resolved funnel outcome) for the next interval. The
+// frontend plays them out on the live clock, so the ticker + dashboards are
+// driven by the agent instead of the client-side PRNG.
+// =====================================================================
+
+// Lwazi returns a PLAN for the window — how many new leads each campaign gets,
+// the call-centre share to apply, and a few notable "highlight" events. The
+// client instantiates the plan (reliable volume) while the agent authors the
+// feed's shape and story every cycle.
+const streamSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["plan"],
+  properties: {
+    plan: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["campaignId", "newLeads", "ccShareThisBatch"],
+        properties: {
+          campaignId: { type: "string" },
+          newLeads: { type: "integer" },        // new leads this campaign gets this window
+          ccShareThisBatch: { type: "number" }, // 0..1 call-centre share to apply now
+          note: { type: "string" },             // what's happening (surge, fatigue dip, etc.)
+        },
+      },
+    },
+    highlights: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["campaignId", "kind", "segment", "channel", "source"],
+        properties: {
+          campaignId: { type: "string" },
+          kind: { type: "string", enum: ["applied", "issued"] },
+          segment: { type: "string" },
+          channel: { type: "string" },
+          source: { type: "string", enum: ["Verified Digital", "Call-Centre Allocated"] },
+          premium: { type: "number" },
+          note: { type: "string" },
+        },
+      },
+    },
+  },
+};
+
+function streamSystem() {
+  return (
+    "You are " + AGENTS.stream.name + ", the live event-stream director for Campaign Pulse, Sanlam's " +
+    "marketing intelligence app. Each cycle you DIRECT the real-time feed for the next window — " +
+    "the ticker and every dashboard render what you plan.\n\n" +
+    "Given the current time and the campaign roster (channels, segments, call-centre share, and " +
+    "each campaign's known situation), return a plan:\n" +
+    "• 'plan': one entry per ACTIVE campaign — 'newLeads' (how many new leads it gets this window) " +
+    "and 'ccShareThisBatch' (0..1 call-centre-allocated share to apply). Weight volume toward busier " +
+    "campaigns; honour each campaign's call-centre tendency (some are heavily allocated — that's the " +
+    "attribution story). Reflect situations: a fatigued campaign gets fewer/slower leads, a capped " +
+    "winner stays strong, a deliverability issue dips, etc. Use 'note' to say what's happening.\n" +
+    "• 'highlights': 0–4 notable events to surface prominently (a fresh application or an issued " +
+    "policy) — real campaignId/segment/channel/source, 'premium' when issued.\n" +
+    "Only use campaignId/segment/channel values from the roster. " + CURRENCY_RULE
+  );
+}
+
+async function generate(client, context) {
+  const total = Math.max(6, Math.min(30, context.count || 16));
+  const prompt =
+    "CURRENT TIME: " + context.timeLabel + " (hour " + context.hour + "). Window: next " +
+    context.intervalSec + " seconds — plan about " + total + " new leads TOTAL across the roster.\n\n" +
+    "CAMPAIGN ROSTER:\n" + JSON.stringify(context.campaigns) +
+    "\n\nRECENT ACTIVITY:\n" + JSON.stringify(context.recent || []) +
+    "\n\nReturn the plan JSON now.";
+  const stream = client.messages.stream({
+    model: MODEL,
+    max_tokens: 3000,
+    thinking: { type: "adaptive" },
+    system: streamSystem(),
+    messages: [{ role: "user", content: prompt }],
+    output_config: { format: { type: "json_schema", schema: streamSchema } },
+  });
+  const msg = await stream.finalMessage();
+  const text = msg.content.find((b) => b.type === "text")?.text;
+  if (!text) throw new Error(`empty response (stop_reason=${msg.stop_reason})`);
+  const parsed = JSON.parse(text);
+  return { plan: parsed.plan || [], highlights: parsed.highlights || [], usage: msg.usage, agent: AGENTS.stream };
+}
+
+module.exports = { makeClient, analyze, generate, AGENTS, MODEL };
