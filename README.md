@@ -1,7 +1,7 @@
 # Campaign Pulse
 
 Interactive marketing investment intelligence app — *from campaign activity to
-real-time marketing decisions*. Built for the Sanlam Marketing & CX brief:
+real-time marketing decisions*. Built for a Marketing & CX brief:
 ROI per campaign/team/area, verified-digital vs call-centre-allocated lead
 attribution, live underperformance detection, journey drop-off analysis, spend
 simulation and a recorded decision loop.

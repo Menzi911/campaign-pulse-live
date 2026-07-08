@@ -53,7 +53,7 @@ const insightSchema = {
 function systemPrompt() {
   return (
     "You are " + AGENTS.analyst.name + ", the real-time AI analyst inside Campaign Pulse, a marketing investment " +
-    "intelligence app for Sanlam's Marketing & CX teams. You watch the LIVE intraday " +
+    "intelligence app for a Marketing & CX team. You watch the LIVE intraday " +
     "stream of campaign events (leads arriving, opens, clicks, applications submitted, " +
     "policies issued) as the business day unfolds, and surface only genuinely notable, " +
     "ACTIONABLE movements a marketing lead should see right now.\n\n" +
@@ -161,7 +161,7 @@ const streamSchema = {
 
 function streamSystem() {
   return (
-    "You are " + AGENTS.stream.name + ", the live event-stream director for Campaign Pulse, Sanlam's " +
+    "You are " + AGENTS.stream.name + ", the live event-stream director for Campaign Pulse, a " +
     "marketing intelligence app. Each cycle you DIRECT the real-time feed for the next window — " +
     "the ticker and every dashboard render what you plan.\n\n" +
     "Given the current time and the campaign roster (channels, segments, call-centre share, and " +
